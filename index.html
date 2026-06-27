@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MyFinance Pro v4</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ══════════════════════════════════════════
+   THEME TOKENS
+══════════════════════════════════════════ */
+:root {
+  --bg:#0a0f1e; --surface:#111827; --surface2:#1a2236; --border:#1e2d45;
+  --accent:#3b82f6; --accent2:#6366f1; --green:#10b981; --red:#ef4444;
+  --amber:#f59e0b; --text:#f1f5f9; --muted:#64748b; --card:#141d30; --gold:#fbbf24;
+  --shadow:0 4px 24px #0006;
+}
+[data-theme="light"] {
+  --bg:#f0f4f8; --surface:#ffffff; --surface2:#e8eef5; --border:#d1dbe8;
+  --text:#0f172a; --muted:#64748b; --card:#ffffff;
+  --shadow:0 4px 24px #0001;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .3s,color .3s}
+
+/* ══════════════════════════════════════════
+   TOP BAR (clock + cloud + theme)
+══════════════════════════════════════════ */
+#topBar{
+  position:fixed;top:0;left:220px;right:0;height:52px;z-index:200;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;gap:16px;transition:left .3s;
+}
+#topBar.collapsed{left:60px}
+.topbar-left{display:flex;align-items:center;gap:16px}
+.topbar-clock{
+  display:flex;align-items:center;gap:10px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:10px;padding:6px 14px;
+}
+.clock-time{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.clock-date{font-size:11px;color:var(--muted);line-height:1.3}
+.clock-day{font-size:12px;font-weight:600;color:var(--accent)}
+
+.cloud-pill{
+  display:flex;align-items:center;gap:7px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:10px;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:600;
+  transition:all .2s;
+}
+.cloud-pill:hover{border-color:var(--accent)}
+.cloud-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);transition:background .3s}
+.cloud-dot.connected{background:var(--green);box-shadow:0 0 8px var(--green)}
+.cloud-label{color:var(--muted)}
+.cloud-label.connected{color:var(--green)}
+
+.topbar-right{display:flex;align-items:center;gap:8px}
+.theme-toggle{
+  display:flex;background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:3px;gap:2px;
+}
+.theme-btn{
+  padding:5px 10px;border-radius:6px;border:none;background:transparent;
+  color:var(--muted);font-size:12px;cursor:pointer;transition:all .15s;
+}
+.theme-btn.active{background:var(--accent);color:#fff}
+
+.currency-sel{
+  padding:6px 10px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--text);font-size:12px;font-weight:600;
+  outline:none;cursor:pointer;
+}
+
+/* ══════════════════════════════════════════
+   LOGIN
+══════════════════════════════════════════ */
+#loginScreen{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;
+  background:radial-gradient(ellipse at 30% 30%,#1a2d5a 0%,#0a0f1e 60%);
+}
+.login-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:20px;padding:48px 40px;width:380px;text-align:center;
+  box-shadow:0 0 80px #3b82f618;
+}
+.login-logo{font-size:52px;margin-bottom:8px}
+.login-title{font-size:24px;font-weight:800;margin-bottom:4px}
+.login-sub{color:var(--muted);font-size:13px;margin-bottom:32px}
+.login-card input{
+  width:100%;padding:12px 16px;border-radius:10px;
+  border:1px solid var(--border);background:var(--bg);
+  color:var(--text);font-size:14px;margin-bottom:12px;outline:none;transition:border-color .2s;
+}
+.login-card input:focus{border-color:var(--accent)}
+.btn-login{
+  width:100%;padding:13px;border-radius:10px;border:none;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .2s;
+}
+.btn-login:hover{opacity:.88}
+.login-err{color:var(--red);font-size:13px;margin-top:8px}
+.login-hint{color:var(--muted);font-size:11px;margin-top:16px}
+
+/* ══════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════ */
+#app{display:none}
+.sidebar{
+  position:fixed;left:0;top:0;bottom:0;width:220px;
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;z-index:300;transition:width .3s;
+}
+.sidebar.collapsed{width:60px}
+.logo-area{
+  padding:16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.logo-left{display:flex;align-items:center;gap:8px}
+.logo-icon{font-size:26px;flex-shrink:0}
+.logo-texts .logo-text{font-size:15px;font-weight:800}
+.logo-texts .logo-ver{font-size:10px;color:var(--muted)}
+.sidebar.collapsed .logo-texts,.sidebar.collapsed .nav-text,.sidebar.collapsed .sidebar-footer-details{display:none}
+.collapse-btn{
+  background:none;border:1px solid var(--border);border-radius:6px;
+  color:var(--muted);padding:4px 7px;cursor:pointer;font-size:13px;flex-shrink:0;
+}
+nav{flex:1;padding:10px 8px;overflow-y:auto}
+nav a{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:10px;color:var(--muted);text-decoration:none;
+  font-size:13.5px;font-weight:500;cursor:pointer;transition:all .15s;margin-bottom:2px;
+}
+nav a:hover{background:var(--surface2);color:var(--text)}
+nav a.active{background:linear-gradient(135deg,#1d3a6e,#1e2d5e);color:var(--accent)}
+nav a .nav-icon{font-size:18px;width:22px;flex-shrink:0}
+.sidebar-footer{padding:12px;border-top:1px solid var(--border)}
+.user-pill{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;
+  background:var(--surface2);border-radius:10px;
+}
+.user-pill .av{
+  width:32px;height:32px;border-radius:50%;background:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;
+}
+.btn-logout{
+  margin-top:8px;width:100%;padding:8px;border-radius:8px;
+  border:1px solid var(--border);background:transparent;color:var(--red);font-size:12px;cursor:pointer;
+}
+.main{margin-left:220px;padding:28px;padding-top:80px;min-height:100vh;transition:margin-left .3s}
+.main.collapsed{margin-left:60px}
+
+/* ══════════════════════════════════════════
+   PAGES
+══════════════════════════════════════════ */
+.page{display:none}.page.active{display:block}
+.page-title{font-size:22px;font-weight:800;margin-bottom:4px}
+.page-sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+
+/* ══════════════════════════════════════════
+   SUMMARY CARDS
+══════════════════════════════════════════ */
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.sum-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;position:relative;overflow:hidden}
+.sum-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0}
+.sum-card.income::before{background:var(--green)}.sum-card.expense::before{background:var(--red)}
+.sum-card.lent::before{background:var(--amber)}.sum-card.borrowed::before{background:var(--accent)}
+.sum-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.sum-val{font-size:20px;font-weight:800}
+.sum-val.green{color:var(--green)}.sum-val.red{color:var(--red)}
+.sum-val.amber{color:var(--amber)}.sum-val.blue{color:var(--accent)}
+.sum-icon{position:absolute;right:14px;top:14px;font-size:26px;opacity:.12}
+
+/* ══════════════════════════════════════════
+   CHARTS
+══════════════════════════════════════════ */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
+.chart-title{font-size:13px;font-weight:600;margin-bottom:16px;color:var(--muted)}
+
+/* ══════════════════════════════════════════
+   FILTER BAR
+══════════════════════════════════════════ */
+.filter-bar{
+  display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;
+}
+.filter-bar select,.filter-bar input[type=date],.filter-bar input[type=text]{
+  padding:7px 12px;border-radius:8px;border:1px solid var(--border);
+  background:var(--bg);color:var(--text);font-size:13px;outline:none;
+}
+.filter-bar select:focus,.filter-bar input:focus{border-color:var(--accent)}
+.filter-label{font-size:12px;color:var(--muted);align-self:center}
+
+/* ══════════════════════════════════════════
+   BUTTONS
+══════════════════════════════════════════ */
+.btn{padding:8px 16px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#2563eb}
+.btn-success{background:var(--green);color:#fff}.btn-danger{background:var(--red);color:#fff}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-amber{background:var(--amber);color:#000}
+.btn-sm{padding:5px 10px;font-size:11px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+
+/* ══════════════════════════════════════════
+   TABLE
+══════════════════════════════════════════ */
+.table-wrap{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr{background:var(--surface2)}
+th{padding:12px 14px;text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#ffffff05}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-green{background:#10b98120;color:var(--green)}.badge-red{background:#ef444420;color:var(--red)}
+.badge-amber{background:#f59e0b20;color:var(--amber)}.badge-blue{background:#3b82f620;color:var(--accent)}
+.badge-paid{background:#10b98130;color:#34d399}.badge-unpaid{background:#ef444430;color:#f87171}
+.badge-partial{background:#f59e0b30;color:var(--amber)}
+
+/* ══════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════ */
+.modal-bg{
+  display:none;position:fixed;inset:0;
+  background:#00000088;z-index:500;align-items:center;justify-content:center;
+}
+.modal-bg.open{display:flex}
+.modal{
+  background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;
+  padding:28px;position:relative;
+}
+.modal-title{font-size:18px;font-weight:800;margin-bottom:20px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-full{margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:500}
+input,select,textarea{
+  width:100%;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--border);background:var(--bg);
+  color:var(--text);font-size:13.5px;outline:none;font-family:inherit;transition:border-color .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:70px}
+.modal-close{position:absolute;right:16px;top:16px;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+
+/* ══════════════════════════════════════════
+   IMAGE / PROOF
+══════════════════════════════════════════ */
+.img-preview-wrap{
+  border:2px dashed var(--border);border-radius:10px;padding:20px;
+  text-align:center;cursor:pointer;transition:border-color .2s;
+}
+.img-preview-wrap:hover{border-color:var(--accent)}
+.img-preview-wrap img{max-width:100%;max-height:180px;border-radius:8px}
+.proof-img{width:80px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--border)}
+
+/* ══════════════════════════════════════════
+   DEBT CARDS
+══════════════════════════════════════════ */
+.debt-person-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:12px}
+.debt-person-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.debt-av{
+  width:44px;height:44px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;flex-shrink:0;
+}
+.debt-name{font-size:16px;font-weight:700}
+.debt-meta{font-size:12px;color:var(--muted)}
+.debt-info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.debt-info-item{background:var(--surface2);border-radius:10px;padding:10px}
+.debt-info-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.debt-info-val{font-size:14px;font-weight:700}
+.progress-bar-bg{background:var(--border);border-radius:6px;height:6px;overflow:hidden}
+.progress-bar-fill{height:100%;border-radius:6px;transition:width .5s}
+.location-chip{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:20px;padding:4px 10px;font-size:11px;color:var(--muted);
+  cursor:pointer;text-decoration:none;
+}
+.location-chip:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ══════════ LOCATION AUTOCOMPLETE ══════════ */
+.loc-suggest{
+  position:absolute;z-index:600;width:100%;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;box-shadow:0 8px 32px #0008;
+  max-height:260px;overflow-y:auto;display:none;
+  top:calc(100% + 4px);left:0;
+}
+.loc-suggest.open{display:block}
+.loc-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);
+  transition:background .12s;
+}
+.loc-item:last-child{border-bottom:none}
+.loc-item:hover,.loc-item.highlighted{background:var(--surface2)}
+.loc-item-icon{font-size:18px;flex-shrink:0;margin-top:2px}
+.loc-item-texts{}
+.loc-item-main{font-size:13px;font-weight:600;color:var(--text)}
+.loc-item-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.loc-addr-detail{
+  margin-top:8px;padding:10px 12px;
+  background:var(--surface2);border-radius:8px;border:1px solid var(--border);
+  font-size:12px;display:none;
+}
+.loc-addr-detail.show{display:block}
+.loc-addr-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.loc-addr-tag{
+  background:var(--bg);border:1px solid var(--border);
+  border-radius:20px;padding:3px 9px;font-size:11px;color:var(--muted);
+}
+.loc-addr-tag.highlight{border-color:var(--accent);color:var(--accent)}
+.loc-map-preview{
+  margin-top:8px;border-radius:8px;overflow:hidden;
+  border:1px solid var(--border);width:100%;height:160px;
+}
+
+/* ══════════════════════════════════════════
+   ANALYTICS
+══════════════════════════════════════════ */
+.period-tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--surface2);border-radius:10px;padding:4px;width:fit-content}
+.period-tab{padding:7px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted);transition:all .15s}
+.period-tab.active{background:var(--accent);color:#fff}
+.analytics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.a-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
+.a-num{font-size:26px;font-weight:800;margin-bottom:4px}
+.a-label{font-size:12px;color:var(--muted)}
+.a-trend{font-size:12px;margin-top:6px}
+.trend-up{color:var(--green)}.trend-dn{color:var(--red)}
+
+/* ══════════════════════════════════════════
+   SETTINGS
+══════════════════════════════════════════ */
+.settings-section{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:16px}
+.settings-title{font-size:15px;font-weight:700;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+
+/* ══════════════════════════════════════════
+   GIST SETUP MODAL
+══════════════════════════════════════════ */
+.gist-setup{
+  background:linear-gradient(135deg,#0f2027,#1a2d3a);
+  border:1px solid var(--green);border-radius:18px;padding:32px;
+  max-width:420px;margin:0 auto;
+}
+.gist-setup h2{color:var(--green);font-size:20px;margin-bottom:8px}
+.gist-setup p{color:var(--muted);font-size:13px;margin-bottom:20px}
+.gist-steps{list-style:none;margin-bottom:20px}
+.gist-steps li{padding:5px 0;font-size:13px;color:var(--muted)}
+.gist-steps li strong{color:var(--text)}
+.gist-setup input{
+  width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);
+  background:#0a1520;color:var(--text);font-size:13px;outline:none;margin-bottom:10px;
+}
+.gist-setup input:focus{border-color:var(--green)}
+.btn-gist-save{
+  width:100%;padding:13px;border-radius:10px;border:none;
+  background:var(--green);color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px;
+}
+.btn-gist-skip{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:13px;cursor:pointer}
+
+/* ══════════════════════════════════════════
+   NET BALANCE HERO
+══════════════════════════════════════════ */
+.net-balance-card{
+  background:linear-gradient(135deg,#1d3a6e,#1a2d55);
+  border:1px solid #2d4a80;border-radius:16px;padding:28px;
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;
+}
+.net-label{font-size:13px;color:#93c5fd;margin-bottom:4px}
+.net-val{font-size:36px;font-weight:800}
+.net-sub{font-size:12px;color:#93c5fd;margin-top:4px}
+
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
+#toast{
+  position:fixed;bottom:24px;right:24px;background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:14px 20px;
+  font-size:14px;font-weight:500;z-index:9999;transform:translateY(100px);
+  transition:transform .3s;display:flex;align-items:center;gap:10px;
+  box-shadow:0 8px 32px #0008;
+}
+#toast.show{transform:translateY(0)}
+#toast.success{border-color:var(--green)}
+#toast.error{border-color:var(--red)}
+
+/* Lightbox */
+#lightbox{display:none;position:fixed;inset:0;background:#000c;z-index:9000;align-items:center;justify-content:center}
+#lightbox.open{display:flex}
+#lightbox img{max-width:90vw;max-height:90vh;border-radius:12px}
+#lightbox .lb-close{position:absolute;top:20px;right:20px;font-size:32px;cursor:pointer;color:#fff}
+
+/* Sync indicator */
+.sync-badge{
+  font-size:11px;padding:3px 8px;border-radius:20px;
+  background:#10b98120;color:var(--green);font-weight:600;
+}
+.sync-badge.syncing{background:#f59e0b20;color:var(--amber)}
+.sync-badge.error{background:#ef444420;color:var(--red)}
+
+/* empty */
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-state .big{font-size:56px;margin-bottom:12px}
+.num{font-variant-numeric:tabular-nums}
+
+/* responsive */
+@media(max-width:900px){
+  .summary-grid{grid-template-columns:1fr 1fr}
+  .charts-row{grid-template-columns:1fr}
+  .sidebar{width:60px}.sidebar .logo-texts,.sidebar .nav-text,.sidebar .sidebar-footer-details{display:none}
+  .main{margin-left:60px}
+  #topBar{left:60px}
+  .analytics-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+  .summary-grid{grid-template-columns:1fr}
+  .debt-info-grid{grid-template-columns:1fr 1fr}
+  .analytics-grid{grid-template-columns:1fr}
+  .form-row{grid-template-columns:1fr}
+  .main{padding:16px;padding-top:70px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">💎</div>
+    <div class="login-title">MyFinance Pro</div>
+    <div class="login-sub">Shaxsiy moliyaviy boshqaruv tizimi</div>
+    <input type="text" id="loginUser" placeholder="Foydalanuvchi nomi" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="Parol" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn-login" onclick="doLogin()">Kirish →</button>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-hint">Birinchi kirish: admin / admin123</div>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topBar">
+    <div class="topbar-left">
+      <div class="topbar-clock">
+        <div>
+          <div class="clock-time" id="clockTime">00:00:00</div>
+          <div class="clock-day" id="clockDay">Dushanba</div>
+        </div>
+        <div class="clock-date" id="clockDate">1 Yanvar 2025</div>
+      </div>
+      <div class="cloud-pill" onclick="showPage('settings');setTimeout(()=>document.getElementById('gistTokenInput').focus(),200)" title="Bulut sozlamalari">
+        <div class="cloud-dot" id="cloudDot"></div>
+        <span class="cloud-label" id="cloudLabel">Bulutga ulanmagan</span>
+        <span id="syncBadge"></span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="theme-toggle">
+        <button class="theme-btn" onclick="setTheme('light',this)" id="themeLight">☀️</button>
+        <button class="theme-btn active" onclick="setTheme('dark',this)" id="themeDark">🌙</button>
+        <button class="theme-btn" onclick="setTheme('auto',this)" id="themeAuto">🔄</button>
+      </div>
+      <select class="currency-sel" id="topCurrencySel" onchange="changeCurrency(this.value)">
+        <option value="UZS">🇺🇿 so'm</option>
+        <option value="USD">🇺🇸 USD</option>
+        <option value="EUR">🇪🇺 EUR</option>
+        <option value="RUB">🇷🇺 RUB</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="logo-area">
+      <div class="logo-left">
+        <div class="logo-icon">💎</div>
+        <div class="logo-texts">
+          <div class="logo-text">MyFinance</div>
+          <div class="logo-ver">Pro v4.0</div>
+        </div>
+      </div>
+      <button class="collapse-btn" onclick="toggleSidebar()">☰</button>
+    </div>
+    <nav>
+      <a class="active" onclick="showPage('dashboard')" id="nav-dashboard"><span class="nav-icon">🏠</span><span class="nav-text">Bosh sahifa</span></a>
+      <a onclick="showPage('income')" id="nav-income"><span class="nav-icon">💰</span><span class="nav-text">Daromad</span></a>
+      <a onclick="showPage('expense')" id="nav-expense"><span class="nav-icon">💸</span><span class="nav-text">Xarajat</span></a>
+      <a onclick="showPage('lent')" id="nav-lent"><span class="nav-icon">📤</span><span class="nav-text">Men berganlar</span></a>
+      <a onclick="showPage('borrowed')" id="nav-borrowed"><span class="nav-icon">📥</span><span class="nav-text">Men olganlar</span></a>
+      <a onclick="showPage('analytics')" id="nav-analytics"><span class="nav-icon">📊</span><span class="nav-text">Analitika</span></a>
+      <a onclick="showPage('settings')" id="nav-settings"><span class="nav-icon">⚙️</span><span class="nav-text">Sozlamalar</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="av" id="sidebarAv">B</div>
+        <div class="sidebar-footer-details">
+          <div style="font-weight:700;font-size:13px" id="sidebarName">Bekzod</div>
+          <div style="font-size:11px;color:var(--muted)">Admin</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Chiqish</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="mainArea">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-title">Bosh sahifa</div>
+      <div class="page-sub" id="dashSub">Barcha moliyaviy ko'rsatkichlar</div>
+      <div class="net-balance-card">
+        <div>
+          <div class="net-label">Net Balans (Daromad − Xarajat)</div>
+          <div class="net-val num" id="netBalance">0</div>
+          <div class="net-sub" id="netSub">Hisoblanyapti...</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;color:#93c5fd;margin-bottom:8px">Qarz holati</div>
+          <div style="font-size:18px;font-weight:700;color:var(--amber)" id="dashLentTotal">0</div>
+          <div style="font-size:11px;color:#93c5fd">Men berganlar</div>
+          <div style="font-size:18px;font-weight:700;color:var(--red);margin-top:6px" id="dashBorrowedTotal">0</div>
+          <div style="font-size:11px;color:#93c5fd">Men olganlar</div>
+        </div>
+      </div>
+      <div class="summary-grid">
+        <div class="sum-card income"><div class="sum-label">Jami daromad</div><div class="sum-val green num" id="totalIncome">0</div><div class="sum-icon">💰</div><div style="font-size:11px;color:var(--muted);margin-top:6px" id="incomeCount">0 ta</div></div>
+        <div class="sum-card expense"><div class="sum-label">Jami xarajat</div><div class="sum-val red num" id="totalExpense">0</div><div class="sum-icon">💸</div><div style="font-size:11px;color:var(--muted);margin-top:6px" id="expenseCount">0 ta</div></div>
+        <div class="sum-card lent"><div class="sum-label">Bergan qarzlar</div><div class="sum-val amber num" id="totalLent">0</div><div class="sum-icon">📤</div><div style="font-size:11px;color:var(--muted);margin-top:6px" id="lentCount">0 kishi</div></div>
+        <div class="sum-card borrowed"><div class="sum-label">Olgan qarzlar</div><div class="sum-val blue num" id="totalBorrowed">0</div><div class="sum-icon">📥</div><div style="font-size:11px;color:var(--muted);margin-top:6px" id="borrowedCount">0 kishi</div></div>
+      </div>
+      <div class="charts-row">
+        <div class="chart-card"><div class="chart-title">Oxirgi 30 kun — Daromad vs Xarajat</div><canvas id="dashChart" height="200"></canvas></div>
+        <div class="chart-card"><div class="chart-title">Kategoriya bo'yicha xarajatlar</div><canvas id="catChart" height="200"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">So'nggi amallar</div>
+        <table><thead><tr><th>Sana</th><th>Tur</th><th>Miqdor</th><th>Izoh</th></tr></thead>
+        <tbody id="recentTbody"><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:30px">Hali yozuv yo'q</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- INCOME -->
+    <div class="page" id="page-income">
+      <div class="page-title">Daromadlar</div>
+      <div class="page-sub">Barcha daromad yozuvlarini boshqaring</div>
+      <div class="btn-row">
+        <button class="btn btn-success" onclick="openModal('incomeModal');resetIncForm()">+ Daromad qo'shish</button>
+        <button class="btn btn-ghost" onclick="exportExcel('income')">📊 Excel</button>
+        <button class="btn btn-ghost" onclick="exportPDF('income')">📄 PDF</button>
+      </div>
+      <div class="filter-bar">
+        <span class="filter-label">Filter:</span>
+        <input type="date" id="incFromDate"><input type="date" id="incToDate">
+        <select id="incCatFilter"><option value="">Barcha</option></select>
+        <input type="text" id="incSearch" placeholder="Qidirish..." style="width:150px">
+        <button class="btn btn-ghost btn-sm" onclick="renderIncome()">🔍</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearFilter('inc')">✕</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Sana</th><th>Miqdor</th><th>Kategoriya</th><th>Izoh</th><th>Amallar</th></tr></thead>
+        <tbody id="incomeTbody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- EXPENSE -->
+    <div class="page" id="page-expense">
+      <div class="page-title">Xarajatlar</div>
+      <div class="page-sub">Barcha xarajatlarni kuzating</div>
+      <div class="btn-row">
+        <button class="btn btn-danger" onclick="openModal('expenseModal');resetExpForm()">+ Xarajat qo'shish</button>
+        <button class="btn btn-ghost" onclick="exportExcel('expense')">📊 Excel</button>
+        <button class="btn btn-ghost" onclick="exportPDF('expense')">📄 PDF</button>
+      </div>
+      <div class="filter-bar">
+        <span class="filter-label">Filter:</span>
+        <input type="date" id="expFromDate"><input type="date" id="expToDate">
+        <select id="expCatFilter"><option value="">Barcha</option></select>
+        <input type="text" id="expSearch" placeholder="Qidirish..." style="width:150px">
+        <button class="btn btn-ghost btn-sm" onclick="renderExpense()">🔍</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearFilter('exp')">✕</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Sana</th><th>Miqdor</th><th>Kategoriya</th><th>Izoh</th><th>Amallar</th></tr></thead>
+        <tbody id="expenseTbody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- LENT -->
+    <div class="page" id="page-lent">
+      <div class="page-title">Men bergan qarzlar</div>
+      <div class="page-sub">Boshqalarga bergan qarzlaringiz</div>
+      <div class="btn-row">
+        <button class="btn btn-amber" onclick="openModal('lentModal');resetLentForm()">+ Qarz berish</button>
+        <button class="btn btn-ghost" onclick="exportExcel('lent')">📊 Excel</button>
+        <button class="btn btn-ghost" onclick="exportPDF('lent')">📄 PDF</button>
+      </div>
+      <div class="filter-bar">
+        <span class="filter-label">Filter:</span>
+        <input type="date" id="lentFromDate"><input type="date" id="lentToDate">
+        <select id="lentStatusFilter"><option value="">Barcha holat</option><option>To'lanmagan</option><option>To'langan</option><option>Qisman</option></select>
+        <input type="text" id="lentSearch" placeholder="Ism / Tel..." style="width:150px">
+        <button class="btn btn-ghost btn-sm" onclick="renderLent()">🔍</button>
+      </div>
+      <div id="lentCardsWrap"></div>
+    </div>
+
+    <!-- BORROWED -->
+    <div class="page" id="page-borrowed">
+      <div class="page-title">Men olgan qarzlar</div>
+      <div class="page-sub">Boshqalardan olgan qarzlaringiz</div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="openModal('borrowedModal');resetBorForm()">+ Qarz olish</button>
+        <button class="btn btn-ghost" onclick="exportExcel('borrowed')">📊 Excel</button>
+        <button class="btn btn-ghost" onclick="exportPDF('borrowed')">📄 PDF</button>
+      </div>
+      <div class="filter-bar">
+        <span class="filter-label">Filter:</span>
+        <input type="date" id="borFromDate"><input type="date" id="borToDate">
+        <select id="borStatusFilter"><option value="">Barcha holat</option><option>To'lanmagan</option><option>To'langan</option><option>Qisman</option></select>
+        <input type="text" id="borSearch" placeholder="Ism / Tel..." style="width:150px">
+        <button class="btn btn-ghost btn-sm" onclick="renderBorrowed()">🔍</button>
+      </div>
+      <div id="borrowedCardsWrap"></div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div class="page" id="page-analytics">
+      <div class="page-title">Analitika</div>
+      <div class="page-sub">Moliyaviy hisobot va ko'rsatkichlar</div>
+      <div class="period-tabs">
+        <div class="period-tab active" onclick="setPeriod('daily',this)">Kunlik</div>
+        <div class="period-tab" onclick="setPeriod('weekly',this)">Haftalik</div>
+        <div class="period-tab" onclick="setPeriod('monthly',this)">Oylik</div>
+        <div class="period-tab" onclick="setPeriod('yearly',this)">Yillik</div>
+      </div>
+      <div class="analytics-grid" id="analyticsGrid"></div>
+      <div class="charts-row">
+        <div class="chart-card"><div class="chart-title" id="anaChartTitle">Daromad vs Xarajat</div><canvas id="anaLineChart" height="220"></canvas></div>
+        <div class="chart-card"><div class="chart-title">Qarz holati</div><canvas id="anaDebtChart" height="220"></canvas></div>
+      </div>
+      <div class="chart-card" style="margin-top:16px">
+        <div class="chart-title">Kategoriya tahlili</div>
+        <canvas id="anaCatBar" height="160"></canvas>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="page" id="page-settings">
+      <div class="page-title">Sozlamalar</div>
+      <div class="page-sub">Tizim va integratsiya sozlamalari</div>
+
+      <!-- GIST CLOUD -->
+      <div class="settings-section" style="border-color:var(--green)20">
+        <div class="settings-title">☁️ GitHub Gist — Bulut Sinxronizatsiya</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:16px">
+          Ma'lumotlaringiz GitHub Gist'da bepul saqlanadi. Har qanday qurilmadan ochsangiz — ma'lumotlar avtomatik yuklanadi.
+        </p>
+        <div style="background:var(--surface2);border-radius:10px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--muted)">
+          <strong style="color:var(--text)">Token olish (1 daqiqa):</strong><br>
+          1. github.com → Sign up (agar yo'q bo'lsa)<br>
+          2. github.com/settings/tokens/new ga o'ting<br>
+          3. Note: <em>myfinance</em> → faqat <strong>gist ✓</strong> → Generate<br>
+          4. Tokenni quyiga joylashtiring
+        </div>
+        <div class="form-row">
+          <div><label>GitHub Token (ghp_...)</label><input id="gistTokenInput" placeholder="ghp_xxxxxxxxxxxxxxx" type="password"></div>
+          <div><label>Gist ID (boshqa qurilmadan ulash)</label><input id="gistIdInput" placeholder="Yangi bo'lsa bo'sh qoldiring"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-success" onclick="saveGistSettings()">☁️ Ulash / Saqlash</button>
+          <button class="btn btn-ghost" onclick="syncFromGist()">📥 Bulutdan yuklash</button>
+          <button class="btn btn-ghost" onclick="pushToGist()">📤 Bulutga yuborish</button>
+          <button class="btn btn-danger btn-sm" onclick="disconnectGist()">Uzish</button>
+        </div>
+        <div id="gistStatus" style="font-size:12px;margin-top:8px;color:var(--muted)"></div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="settings-section">
+        <div class="settings-title">👤 Profil va parol</div>
+        <div class="form-row">
+          <div><label>Foydalanuvchi nomi</label><input id="setUsername" placeholder="admin"></div>
+          <div><label>Yangi parol</label><input type="password" id="setPassword" placeholder="Yangi parol"></div>
+        </div>
+        <div class="form-row">
+          <div><label>Ism</label><input id="setName" placeholder="Ismingiz"></div>
+          <div><label>Asosiy valyuta</label>
+            <select id="setCurrency">
+              <option value="UZS">🇺🇿 so'm (UZS)</option>
+              <option value="USD">🇺🇸 Dollar (USD)</option>
+              <option value="EUR">🇪🇺 Euro (EUR)</option>
+              <option value="RUB">🇷🇺 Rubl (RUB)</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()">Saqlash</button>
+      </div>
+
+      <!-- TELEGRAM -->
+      <div class="settings-section">
+        <div class="settings-title">📱 Telegram hisobot</div>
+        <div class="form-row">
+          <div><label>Bot Token</label><input id="tgToken" placeholder="1234567890:ABC..."></div>
+          <div><label>Chat ID</label><input id="tgChatId" placeholder="-1001234567890"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveTgSettings()">Saqlash</button>
+          <button class="btn btn-ghost" onclick="testTgReport()">📤 Test</button>
+          <button class="btn btn-ghost" onclick="sendTgDailyReport()">📊 Kunlik hisobot</button>
+        </div>
+      </div>
+
+      <!-- CATEGORIES -->
+      <div class="settings-section">
+        <div class="settings-title">🏷️ Kategoriyalar</div>
+        <div class="form-row">
+          <div><label>Daromad kategoriyalari</label><textarea id="incCatsInput" rows="5" placeholder="Maosh&#10;Freelance&#10;Biznes"></textarea></div>
+          <div><label>Xarajat kategoriyalari</label><textarea id="expCatsInput" rows="5" placeholder="Oziq-ovqat&#10;Transport&#10;Kommunal"></textarea></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveCategories()">Saqlash</button>
+      </div>
+
+      <!-- LOCAL BACKUP -->
+      <div class="settings-section">
+        <div class="settings-title">🗄️ Mahalliy zaxira</div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" onclick="exportLocalBackup()">📦 JSON yuklab olish</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()">📥 JSON yuklash</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importLocalBackup(event)">
+          <button class="btn btn-danger" onclick="clearAllData()">🗑️ Hammasini o'chirish</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ═══════════════ MODALS ═══════════════ -->
+
+<!-- Income Modal -->
+<div class="modal-bg" id="incomeModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('incomeModal')">×</button>
+    <div class="modal-title" id="incomeModalTitle">💰 Daromad qo'shish</div>
+    <input type="hidden" id="incomeEditId">
+    <div class="form-row">
+      <div><label>Miqdor</label><input type="number" id="incAmount" placeholder="500000"></div>
+      <div><label>Sana</label><input type="date" id="incDate"></div>
+    </div>
+    <div class="form-full"><label>Kategoriya</label><select id="incCat"></select></div>
+    <div class="form-full"><label>Izoh</label><textarea id="incNote" placeholder="Daromad haqida..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('incomeModal')">Bekor</button>
+      <button class="btn btn-success" onclick="saveIncome()">Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- Expense Modal -->
+<div class="modal-bg" id="expenseModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('expenseModal')">×</button>
+    <div class="modal-title" id="expenseModalTitle">💸 Xarajat qo'shish</div>
+    <input type="hidden" id="expenseEditId">
+    <div class="form-row">
+      <div><label>Miqdor</label><input type="number" id="expAmount" placeholder="50000"></div>
+      <div><label>Sana</label><input type="date" id="expDate"></div>
+    </div>
+    <div class="form-full"><label>Kategoriya</label><select id="expCat"></select></div>
+    <div class="form-full"><label>Izoh</label><textarea id="expNote" placeholder="Xarajat haqida..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('expenseModal')">Bekor</button>
+      <button class="btn btn-danger" onclick="saveExpense()">Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lent Modal -->
+<div class="modal-bg" id="lentModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('lentModal')">×</button>
+    <div class="modal-title" id="lentModalTitle">📤 Qarz berish</div>
+    <input type="hidden" id="lentEditId">
+    <div class="form-row">
+      <div><label>Ism Familiya *</label><input id="lentName" placeholder="Abdullayev Ali"></div>
+      <div><label>Telefon *</label><input id="lentPhone" placeholder="+998901234567"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Ish joyi / Kasbi</label><input id="lentJob" placeholder="OOO Firma, Savdogar..."></div>
+      <div><label>Qo'shimcha aloqa</label><input id="lentContact" placeholder="Telegram, email..."></div>
+    </div>
+    <div class="form-row">
+      <div><label>Miqdor *</label><input type="number" id="lentAmount" placeholder="1000000"></div>
+      <div><label>Berilgan sana *</label><input type="date" id="lentDate"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Qaytarish muddati</label><input type="date" id="lentDueDate"></div>
+      <div><label>Holat</label>
+        <select id="lentStatus"><option>To'lanmagan</option><option>Qisman</option><option>To'langan</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div><label>To'langan miqdor</label><input type="number" id="lentPaid" placeholder="0" value="0"></div>
+      <div><label>Foiz (% yillik)</label><input type="number" id="lentInterest" placeholder="0" value="0"></div>
+    </div>
+    <div class="form-full">
+      <label>📍 Joylashuv</label>
+      <div style="position:relative">
+        <input id="lentLocation" placeholder="Ko'cha, uy, hudud yoki GPS bosing..." autocomplete="off"
+          oninput="locationAutocomplete(this,'lentLocSug')" style="width:100%;padding-right:90px">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="getMyLocationFull('lentLocation','lentLocAddr')"
+          style="position:absolute;right:6px;top:50%;transform:translateY(-50%);white-space:nowrap">📍 GPS</button>
+      </div>
+      <div style="position:relative"><div id="lentLocSug" class="loc-suggest"></div></div>
+      <div id="lentLocAddr" class="loc-addr-detail"></div>
+    </div>
+    <div class="form-full"><label>Sabab / Izoh</label><textarea id="lentReason" placeholder="Nima uchun qarz berdim..."></textarea></div>
+    <div class="form-full">
+      <label>Isbot rasmi</label>
+      <div class="img-preview-wrap" onclick="document.getElementById('lentProofInput').click()">
+        <input type="file" id="lentProofInput" accept="image/*" style="display:none" onchange="previewImg(event,'lentImgPreview','lentProofData')">
+        <div id="lentImgPreview"><span style="font-size:36px;display:block;margin-bottom:6px">📎</span><div style="color:var(--muted);font-size:13px">Rasm yuklash uchun bosing</div></div>
+      </div>
+    </div>
+    <input type="hidden" id="lentProofData">
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('lentModal')">Bekor</button>
+      <button class="btn btn-amber" onclick="saveLent()">Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- Borrowed Modal -->
+<div class="modal-bg" id="borrowedModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('borrowedModal')">×</button>
+    <div class="modal-title" id="borrowedModalTitle">📥 Qarz olish</div>
+    <input type="hidden" id="borrowedEditId">
+    <div class="form-row">
+      <div><label>Ism Familiya *</label><input id="borName" placeholder="Karimov Bobur"></div>
+      <div><label>Telefon *</label><input id="borPhone" placeholder="+998901234567"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Ish joyi / Kasbi</label><input id="borJob" placeholder="Do'st, qarindosh..."></div>
+      <div><label>Qo'shimcha aloqa</label><input id="borContact" placeholder="Telegram, email..."></div>
+    </div>
+    <div class="form-row">
+      <div><label>Miqdor *</label><input type="number" id="borAmount" placeholder="500000"></div>
+      <div><label>Olingan sana *</label><input type="date" id="borDate"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Qaytarish muddati</label><input type="date" id="borDueDate"></div>
+      <div><label>Holat</label>
+        <select id="borStatus"><option>To'lanmagan</option><option>Qisman</option><option>To'langan</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div><label>To'langan miqdor</label><input type="number" id="borPaid" placeholder="0" value="0"></div>
+      <div><label>Foiz (% yillik)</label><input type="number" id="borInterest" placeholder="0" value="0"></div>
+    </div>
+    <div class="form-full">
+      <label>📍 Joylashuv (qayerda qarz olindi)</label>
+      <div style="position:relative">
+        <input id="borLocation" placeholder="Ko'cha, uy, hudud yoki GPS bosing..." autocomplete="off"
+          oninput="locationAutocomplete(this,'borLocSug')" style="width:100%;padding-right:90px">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="getMyLocationFull('borLocation','borLocAddr')"
+          style="position:absolute;right:6px;top:50%;transform:translateY(-50%);white-space:nowrap">📍 GPS</button>
+      </div>
+      <div style="position:relative"><div id="borLocSug" class="loc-suggest"></div></div>
+      <div id="borLocAddr" class="loc-addr-detail"></div>
+    </div>
+    <div class="form-full"><label>Sabab / Nima uchun oldim</label><textarea id="borReason" placeholder="Nima uchun qarz oldim..."></textarea></div>
+    <div class="form-full">
+      <label>Isbot rasmi</label>
+      <div class="img-preview-wrap" onclick="document.getElementById('borProofInput').click()">
+        <input type="file" id="borProofInput" accept="image/*" style="display:none" onchange="previewImg(event,'borImgPreview','borProofData')">
+        <div id="borImgPreview"><span style="font-size:36px;display:block;margin-bottom:6px">📎</span><div style="color:var(--muted);font-size:13px">Rasm yuklash uchun bosing</div></div>
+      </div>
+    </div>
+    <input type="hidden" id="borProofData">
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('borrowedModal')">Bekor</button>
+      <button class="btn btn-primary" onclick="saveBorrowed()">Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="lightbox" onclick="this.classList.remove('open')"><span class="lb-close">×</span><img id="lbImg" src="" alt=""></div>
+
+<!-- ═══════════════ SCRIPT ═══════════════ -->
+<script>
+// ════════════════════════════════════════════
+//  DB
+// ════════════════════════════════════════════
+const DB_KEY='myfinance_pro_v3';
+let DB=loadDB();
+
+function loadDB(){
+  try{ const r=localStorage.getItem(DB_KEY); if(r) return JSON.parse(r); }catch(e){}
+  return {
+    users:[{username:'admin',password:'admin123',name:'Bekzod'}],
+    currentUser:null,
+    incomes:[], expenses:[], lents:[], borroweds:[],
+    settings:{
+      tgToken:'',tgChatId:'',
+      gistToken:'',gistId:'',
+      currency:'UZS', theme:'dark',
+      incCats:["Maosh","Freelance","Biznes","Savdo","Sovg'a","Boshqa"],
+      expCats:["Oziq-ovqat","Transport","Kommunal","Sog'liqni saqlash","Kiyim","Ta'lim","Ko'ngilochar","Boshqa"]
+    }
+  };
+}
+function saveDB(sync=true){ localStorage.setItem(DB_KEY,JSON.stringify(DB)); if(sync) scheduleGistSync(); }
+
+// ════════════════════════════════════════════
+//  CURRENCY
+// ════════════════════════════════════════════
+const CURRENCIES={
+  UZS:{sym:"so'm",code:'UZS'},
+  USD:{sym:'$',code:'USD'},
+  EUR:{sym:'€',code:'EUR'},
+  RUB:{sym:'₽',code:'RUB'}
+};
+function cur(){ return CURRENCIES[DB.settings.currency||'UZS']||CURRENCIES.UZS; }
+function fmt(n){ const c=cur(); return Number(n||0).toLocaleString('uz-UZ')+' '+c.sym; }
+function changeCurrency(v){ DB.settings.currency=v; saveDB(); renderAll(); }
+
+// ════════════════════════════════════════════
+//  THEME
+// ════════════════════════════════════════════
+function setTheme(t,el){
+  DB.settings.theme=t; saveDB(false);
+  applyTheme(t);
+  document.querySelectorAll('.theme-btn').forEach(b=>b.classList.remove('active'));
+  if(el) el.classList.add('active');
+}
+function applyTheme(t){
+  const hour=new Date().getHours();
+  const isDark = t==='dark'||(t==='auto'&&(hour<7||hour>=20));
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  // highlight active btn
+  document.getElementById('themeLight').classList.toggle('active',t==='light');
+  document.getElementById('themeDark').classList.toggle('active',t==='dark');
+  document.getElementById('themeAuto').classList.toggle('active',t==='auto');
+}
+
+// ════════════════════════════════════════════
+//  CLOCK
+// ════════════════════════════════════════════
+const DAYS_UZ=['Yakshanba','Dushanba','Seshanba','Chorshanba','Payshanba','Juma','Shanba'];
+const MONTHS_UZ=['Yanvar','Fevral','Mart','April','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'];
+function tickClock(){
+  const n=new Date();
+  const h=String(n.getHours()).padStart(2,'0');
+  const m=String(n.getMinutes()).padStart(2,'0');
+  const s=String(n.getSeconds()).padStart(2,'0');
+  document.getElementById('clockTime').textContent=`${h}:${m}:${s}`;
+  document.getElementById('clockDay').textContent=DAYS_UZ[n.getDay()];
+  document.getElementById('clockDate').textContent=`${n.getDate()} ${MONTHS_UZ[n.getMonth()]} ${n.getFullYear()}`;
+  // auto theme check every minute
+  if(s==='00' && DB.settings.theme==='auto') applyTheme('auto');
+}
+setInterval(tickClock,1000); tickClock();
+
+// ════════════════════════════════════════════
+//  AUTH
+// ════════════════════════════════════════════
+async function doLogin(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value;
+  const btn=document.querySelector('.btn-login');
+  btn.textContent='⏳ Tekshirilmoqda...';btn.disabled=true;
+  // Agar Gist ulangan bo'lsa, avval bulutdan so'nggi parolni yuklab olish
+  if(DB.settings.gistToken && DB.settings.gistId){
+    try{
+      const r=await fetch(`https://api.github.com/gists/${DB.settings.gistId}`,{
+        headers:{Authorization:`token ${DB.settings.gistToken}`}
+      });
+      if(r.ok){
+        const d=await r.json();
+        const raw=d.files?.['finance-data.json']?.content;
+        if(raw){
+          const parsed=JSON.parse(raw);
+          // Faqat foydalanuvchilar ro'yxatini yangilaymiz (parollar uchun)
+          if(parsed.users && Array.isArray(parsed.users)){
+            parsed.users.forEach(remoteUser=>{
+              const local=DB.users.find(x=>x.username===remoteUser.username);
+              if(local){ local.password=remoteUser.password; local.name=remoteUser.name; }
+              else DB.users.push(remoteUser);
+            });
+            localStorage.setItem(DB_KEY, JSON.stringify(DB));
+          }
+        }
+      }
+    }catch(e){ /* Tarmoq yo'q — local parol bilan kirishga harakat */ }
+  }
+  btn.textContent='Kirish →';btn.disabled=false;
+  const user=DB.users.find(x=>x.username===u&&x.password===p);
+  if(!user){document.getElementById('loginErr').textContent="Noto'g'ri login yoki parol";return;}
+  DB.currentUser=user.username; saveDB(false);
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  applyUserUI(user);
+  initApp();
+}
+function doLogout(){
+  DB.currentUser=null; saveDB(false);
+  document.getElementById('app').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('loginPass').value='';
+}
+function applyUserUI(user){
+  const n=user.name||user.username;
+  document.getElementById('sidebarName').textContent=n;
+  document.getElementById('sidebarAv').textContent=n[0].toUpperCase();
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  applyTheme(DB.settings.theme||'dark');
+  document.getElementById('topCurrencySel').value=DB.settings.currency||'UZS';
+  if(DB.currentUser){
+    const user=DB.users.find(x=>x.username===DB.currentUser);
+    if(user){
+      document.getElementById('loginScreen').style.display='none';
+      document.getElementById('app').style.display='block';
+      applyUserUI(user);
+      initApp();
+    }
+  }
+});
+
+// ════════════════════════════════════════════
+//  SIDEBAR COLLAPSE
+// ════════════════════════════════════════════
+let sidebarCollapsed=false;
+function toggleSidebar(){
+  sidebarCollapsed=!sidebarCollapsed;
+  document.getElementById('sidebar').classList.toggle('collapsed',sidebarCollapsed);
+  document.getElementById('mainArea').classList.toggle('collapsed',sidebarCollapsed);
+  document.getElementById('topBar').classList.toggle('collapsed',sidebarCollapsed);
+}
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+let dashChartInst=null,catChartInst=null,anaLineInst=null,anaDebtInst=null,anaCatInst=null;
+let currentPeriod='monthly';
+let gistSyncTimer=null;
+
+function initApp(){
+  loadSettingsUI();
+  populateCategorySelects();
+  renderAll();
+  updateCloudStatus();
+  // Auto-sync from Gist on open
+  if(DB.settings.gistToken&&DB.settings.gistId) syncFromGist(true);
+}
+function renderAll(){
+  renderDashboard(); renderIncome(); renderExpense(); renderLent(); renderBorrowed();
+  document.getElementById('topCurrencySel').value=DB.settings.currency||'UZS';
+}
+
+// ════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  if(name==='analytics') renderAnalytics();
+}
+
+// ════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function toast(msg,type='success'){
+  const t=document.getElementById('toast');
+  t.innerHTML=(type==='success'?'✅ ':'❌ ')+msg;
+  t.className='show '+type;
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+function openLightbox(src){ document.getElementById('lbImg').src=src; document.getElementById('lightbox').classList.add('open'); }
+function previewImg(e,prevId,dataId){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const d=ev.target.result;
+    document.getElementById(prevId).innerHTML=`<img src="${d}" style="max-width:100%;max-height:180px;border-radius:8px">`;
+    document.getElementById(dataId).value=d;
+  };
+  reader.readAsDataURL(file);
+}
+function clearFilter(p){
+  [`${p}FromDate`,`${p}ToDate`].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  [`${p}Search`].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  if(p==='inc') renderIncome();
+  else if(p==='exp') renderExpense();
+}
+function today(){ return new Date().toISOString().slice(0,10); }
+function statusBadge(s){
+  if(s==="To'langan") return `<span class="badge badge-paid">✅ To'langan</span>`;
+  if(s==='Qisman') return `<span class="badge badge-partial">⚡ Qisman</span>`;
+  return `<span class="badge badge-unpaid">⏳ To'lanmagan</span>`;
+}
+function daysLeft(ds){
+  if(!ds) return '';
+  const d=Math.ceil((new Date(ds)-new Date())/(864e5));
+  if(d<0) return `<span style="color:var(--red);font-size:11px">⚠️ ${Math.abs(d)} kun kechikdi</span>`;
+  if(d===0) return `<span style="color:var(--amber);font-size:11px">⚡ Bugun!</span>`;
+  return `<span style="color:var(--muted);font-size:11px">${d} kun qoldi</span>`;
+}
+// ════════════════════════════════════════════
+//  HYBRID LOCATION — autocomplete + GPS + reverse geocode
+// ════════════════════════════════════════════
+let locSuggestTimer=null;
+let locSuggestCache={};
+
+async function locationAutocomplete(input,sugId){
+  const val=input.value.trim();
+  const sug=document.getElementById(sugId);
+  if(val.length<2){sug.classList.remove('open');sug.innerHTML='';return;}
+  clearTimeout(locSuggestTimer);
+  locSuggestTimer=setTimeout(async()=>{
+    if(locSuggestCache[val]){renderSuggestions(locSuggestCache[val],sug,input);return;}
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(val)+'&limit=7&addressdetails=1',{
+        headers:{'Accept-Language':'uz,ru,en','User-Agent':'MyFinancePro/4.0'}
+      });
+      const data=await r.json();
+      locSuggestCache[val]=data;
+      renderSuggestions(data,sug,input);
+    }catch(e){}
+  },400);
+}
+
+function renderSuggestions(data,sug,input){
+  if(!data||!data.length){sug.classList.remove('open');sug.innerHTML='';return;}
+  sug.innerHTML=data.map(item=>{
+    const icon=getLocIcon(item.type,item.class);
+    const parts=item.display_name.split(',');
+    const main=parts[0].trim();
+    const sub=parts.slice(1,4).join(',').trim();
+    const addrJson=JSON.stringify(item.address||{}).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+    return '<div class="loc-item" onclick="selectLocation(this,\''+input.id+'\',\''+sug.id+'\')" '+
+      'data-lat="'+item.lat+'" data-lon="'+item.lon+'" '+
+      'data-display="'+item.display_name.replace(/"/g,'&quot;')+'" '+
+      "data-addr='"+addrJson+"'>"+
+      '<span class="loc-item-icon">'+icon+'</span>'+
+      '<div class="loc-item-texts">'+
+        '<div class="loc-item-main">'+main+'</div>'+
+        '<div class="loc-item-sub">'+sub+'</div>'+
+      '</div></div>';
+  }).join('');
+  sug.classList.add('open');
+  document.addEventListener('click',function closeSug(e){
+    if(!sug.contains(e.target)&&e.target!==input){sug.classList.remove('open');document.removeEventListener('click',closeSug);}
+  });
+}
+
+function getLocIcon(type,cls){
+  const m={restaurant:'🍽️',cafe:'☕',hotel:'🏨',bank:'🏦',hospital:'🏥',school:'🏫',
+    university:'🎓',park:'🌳',shop:'🏪',supermarket:'🛒',pharmacy:'💊',
+    mosque:'🕌',church:'⛪',fuel:'⛽',atm:'💳',stadium:'🏟️',
+    house:'🏠',residential:'🏘️',road:'🛣️',street:'🛤️',
+    bus_stop:'🚌',station:'🚉',airport:'✈️',market:'🏬',
+    office:'🏢',government:'🏛️',building:'🏗️'};
+  return m[type]||m[cls]||'📍';
+}
+
+function selectLocation(el,inputId,sugId){
+  const lat=el.dataset.lat,lon=el.dataset.lon,display=el.dataset.display;
+  let addr={};
+  try{addr=JSON.parse(el.dataset.addr);}catch(e){}
+  const input=document.getElementById(inputId);
+  input.value=display;
+  document.getElementById(sugId).classList.remove('open');
+  const addrDivId=inputId.replace('Location','LocAddr');
+  showAddressDetail(addrDivId,addr,lat,lon,display);
+}
+
+function showAddressDetail(addrDivId,addr,lat,lon,full){
+  const div=document.getElementById(addrDivId);
+  if(!div)return;
+  const tags=[
+    (addr.road||addr.pedestrian||addr.footway)?'<span class="loc-addr-tag highlight">🛤️ '+(addr.road||addr.pedestrian||addr.footway)+(addr.house_number?' '+addr.house_number:'')+'</span>':'',
+    addr.neighbourhood?'<span class="loc-addr-tag">🏘️ '+addr.neighbourhood+'</span>':'',
+    addr.suburb?'<span class="loc-addr-tag">📌 '+addr.suburb+'</span>':'',
+    addr.city_district?'<span class="loc-addr-tag">🗺️ '+addr.city_district+'</span>':'',
+    (addr.city||addr.town)?'<span class="loc-addr-tag">🏙️ '+(addr.city||addr.town)+'</span>':'',
+    addr.state?'<span class="loc-addr-tag">📍 '+addr.state+'</span>':'',
+    addr.country?'<span class="loc-addr-tag">🌍 '+addr.country+'</span>':'',
+    lat?'<span class="loc-addr-tag">🎯 '+parseFloat(lat).toFixed(5)+', '+parseFloat(lon).toFixed(5)+'</span>':''
+  ].filter(Boolean).join('');
+  const flon=parseFloat(lon),flat=parseFloat(lat);
+  const mapSrc='https://www.openstreetmap.org/export/embed.html?bbox='+(flon-0.006)+','+(flat-0.006)+','+(flon+0.006)+','+(flat+0.006)+'&layer=mapnik&marker='+flat+','+flon;
+  div.innerHTML=
+    '<div class="loc-addr-row">'+tags+'</div>'+
+    '<iframe class="loc-map-preview" src="'+mapSrc+'" frameborder="0" loading="lazy"></iframe>'+
+    '<div style="margin-top:6px;display:flex;gap:8px">'+
+      '<a href="https://maps.google.com/?q='+flat+','+flon+'" target="_blank" class="location-chip">🗺️ Google Maps</a>'+
+      '<a href="https://yandex.com/maps/?ll='+flon+','+flat+'&z=16&pt='+flon+','+flat+'" target="_blank" class="location-chip">🗺️ Yandex Maps</a>'+
+    '</div>';
+  div.classList.add('show');
+}
+
+async function getMyLocationFull(inputId,addrDivId){
+  if(!navigator.geolocation){toast("GPS qurilmangizda qo'llab-quvvatlanmaydi",'error');return;}
+  toast('📍 Joylashuv aniqlanmoqda...','success');
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    const input=document.getElementById(inputId);
+    input.value=lat.toFixed(6)+', '+lon.toFixed(6);
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lon+'&addressdetails=1&zoom=18',{
+        headers:{'Accept-Language':'uz,ru,en','User-Agent':'MyFinancePro/4.0'}
+      });
+      const data=await r.json();
+      if(data&&data.address){
+        const a=data.address;
+        const parts=[
+          a.road||a.pedestrian||a.footway||a.path,
+          a.house_number,
+          a.neighbourhood||a.suburb||a.quarter
+        ].filter(Boolean);
+        const city=a.city||a.town||a.village||'';
+        const short=parts.length?(parts.join(', ')+(city?' — '+city:'')):data.display_name.split(',').slice(0,3).join(', ');
+        input.value=short;
+        showAddressDetail(addrDivId,a,lat,lon,short);
+        toast('✅ Manzil aniqlandi','success');
+      }
+    }catch(e){toast('✅ GPS koordinata saqlandi','success');}
+  },
+  err=>{
+    const msg={1:"GPS ruxsati rad etildi",2:"GPS signal topilmadi",3:"GPS vaqt tugadi"};
+    toast(msg[err.code]||'GPS xatolik','error');
+  },{timeout:15000,enableHighAccuracy:true});
+}
+
+function locationLink(loc){
+  if(!loc) return '';
+  const coordMatch=loc.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+  const lat=coordMatch?coordMatch[1]:null;
+  const lon=coordMatch?coordMatch[2]:null;
+  const gmUrl=lat?`https://maps.google.com/?q=${lat},${lon}`:`https://maps.google.com/?q=${encodeURIComponent(loc)}`;
+  const ymUrl=lat?`https://yandex.com/maps/?ll=${lon},${lat}&z=16&pt=${lon},${lat}`:`https://yandex.com/maps/?text=${encodeURIComponent(loc)}`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+    <span style="font-size:12px;color:var(--text);font-weight:500">📍 ${loc}</span>
+    <a href="${gmUrl}" target="_blank" class="location-chip" style="font-size:11px">🗺️ Google</a>
+    <a href="${ymUrl}" target="_blank" class="location-chip" style="font-size:11px">🗺️ Yandex</a>
+  </div>`;
+}
+
+// ════════════════════════════════════════════
+//  GIST CLOUD SYNC
+// ════════════════════════════════════════════
+function updateCloudStatus(){
+  const connected=!!(DB.settings.gistToken&&DB.settings.gistId);
+  document.getElementById('cloudDot').className='cloud-dot'+(connected?' connected':'');
+  document.getElementById('cloudLabel').className='cloud-label'+(connected?' connected':'');
+  document.getElementById('cloudLabel').textContent=connected?'Bulut ulangan':'Bulutga ulanmagan';
+}
+
+function scheduleGistSync(){
+  if(!DB.settings.gistToken||!DB.settings.gistId) return;
+  clearTimeout(gistSyncTimer);
+  gistSyncTimer=setTimeout(()=>pushToGist(true),3000); // debounce 3s
+}
+
+async function saveGistSettings(){
+  const token=document.getElementById('gistTokenInput').value.trim();
+  const gistId=document.getElementById('gistIdInput').value.trim();
+  if(!token){toast('Token kiriting','error');return;}
+  DB.settings.gistToken=token;
+  document.getElementById('gistStatus').textContent='⏳ Ulanilmoqda...';
+  if(gistId){
+    // Connect to existing gist
+    DB.settings.gistId=gistId;
+    saveDB(false);
+    await syncFromGist();
+  } else {
+    // Create new gist
+    saveDB(false);
+    await createNewGist();
+  }
+  updateCloudStatus();
+}
+
+async function createNewGist(){
+  try{
+    const payload={description:'MyFinance Pro Data',public:false,files:{'finance-data.json':{content:JSON.stringify(getDataPayload())}}};
+    const r=await fetch('https://api.github.com/gists',{
+      method:'POST',
+      headers:{Authorization:`token ${DB.settings.gistToken}`,'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    const d=await r.json();
+    if(d.id){
+      DB.settings.gistId=d.id;
+      saveDB(false);
+      document.getElementById('gistIdInput').value=d.id;
+      document.getElementById('gistStatus').innerHTML=`✅ Yangi Gist yaratildi! ID: <strong>${d.id}</strong> — Bu IDni boshqa qurilmaga ko'chiring`;
+      toast('Gist yaratildi va ulandi ✅');
+    } else {
+      document.getElementById('gistStatus').textContent='❌ Xatolik: '+(d.message||'Token noto\'g\'ri');
+      toast('Gist xatolik','error');
+    }
+  }catch(e){toast('Tarmoq xatosi','error');}
+}
+
+function getDataPayload(){
+  // users ham saqlanadi — parol yangilansa boshqa qurilmada ham yangilanadi
+  return {
+    incomes:DB.incomes,expenses:DB.expenses,lents:DB.lents,borroweds:DB.borroweds,
+    users:DB.users,
+    settings:{...DB.settings,gistToken:'',gistId:''},
+    lastSync:new Date().toISOString()
+  };
+}
+
+async function pushToGist(silent=false){
+  if(!DB.settings.gistToken||!DB.settings.gistId) return;
+  if(!silent) setSyncBadge('syncing','⏳ Yuborilmoqda...');
+  try{
+    const r=await fetch(`https://api.github.com/gists/${DB.settings.gistId}`,{
+      method:'PATCH',
+      headers:{Authorization:`token ${DB.settings.gistToken}`,'Content-Type':'application/json'},
+      body:JSON.stringify({files:{'finance-data.json':{content:JSON.stringify(getDataPayload())}}})
+    });
+    if(r.ok){
+      if(!silent){ setSyncBadge('ok','✅ Saqlandi'); toast('Bulutga saqlandi ✅'); }
+      else setSyncBadge('ok','✅');
+    } else {
+      setSyncBadge('err','❌'); if(!silent) toast('Gist xatolik','error');
+    }
+  }catch(e){ setSyncBadge('err','❌'); if(!silent) toast('Tarmoq xatosi','error'); }
+}
+
+async function syncFromGist(silent=false){
+  if(!DB.settings.gistToken||!DB.settings.gistId) return;
+  if(!silent) setSyncBadge('syncing','⏳ Yuklanmoqda...');
+  try{
+    const r=await fetch(`https://api.github.com/gists/${DB.settings.gistId}`,{
+      headers:{Authorization:`token ${DB.settings.gistToken}`}
+    });
+    if(!r.ok){ if(!silent) toast('Gist topilmadi','error'); return; }
+    const d=await r.json();
+    const raw=d.files?.['finance-data.json']?.content;
+    if(!raw){ if(!silent) toast('Fayl topilmadi','error'); return; }
+    const parsed=JSON.parse(raw);
+    if(parsed.incomes) DB.incomes=parsed.incomes;
+    if(parsed.expenses) DB.expenses=parsed.expenses;
+    if(parsed.lents) DB.lents=parsed.lents;
+    if(parsed.borroweds) DB.borroweds=parsed.borroweds;
+    // users sinxronizatsiyasi — parol yangilansa boshqa qurilmada ham yangilanadi
+    if(parsed.users && Array.isArray(parsed.users)){
+      // Har bir foydalanuvchini yangilash (parol, ism)
+      parsed.users.forEach(remoteUser=>{
+        const local=DB.users.find(u=>u.username===remoteUser.username);
+        if(local){ local.password=remoteUser.password; local.name=remoteUser.name; }
+        else DB.users.push(remoteUser);
+      });
+    }
+    // merge settings but keep local token/gistId
+    if(parsed.settings){
+      const keepToken=DB.settings.gistToken, keepId=DB.settings.gistId;
+      Object.assign(DB.settings,parsed.settings);
+      DB.settings.gistToken=keepToken; DB.settings.gistId=keepId;
+    }
+    saveDB(false);
+    renderAll(); loadSettingsUI(); populateCategorySelects(); applyTheme(DB.settings.theme||'dark');
+    setSyncBadge('ok','✅ Yangilandi');
+    if(!silent) toast('Bulutdan yuklandi ✅');
+    document.getElementById('gistStatus').textContent='✅ Muvaffaqiyatli yuklandi: '+new Date().toLocaleTimeString();
+  }catch(e){ setSyncBadge('err','❌'); if(!silent) toast('Yuklash xatolik','error'); }
+}
+
+function setSyncBadge(type,label){
+  const b=document.getElementById('syncBadge');
+  b.className='sync-badge'+(type==='syncing'?' syncing':type==='err'?' error':'');
+  b.textContent=label;
+  if(type==='ok') setTimeout(()=>{b.textContent='';b.className='sync-badge';},4000);
+}
+
+function disconnectGist(){
+  if(!confirm('Bulut ulanishini uzmoqchimisiz?')) return;
+  DB.settings.gistToken=''; DB.settings.gistId='';
+  saveDB(false); updateCloudStatus(); loadSettingsUI();
+  toast('Bulut uzildi');
+}
+
+// ════════════════════════════════════════════
+//  CATEGORIES
+// ════════════════════════════════════════════
+function populateCategorySelects(){
+  const iCats=DB.settings.incCats||[];
+  const eCats=DB.settings.expCats||[];
+  ['incCat'].forEach(id=>{const s=document.getElementById(id);s.innerHTML='';iCats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;s.appendChild(o);});});
+  ['expCat'].forEach(id=>{const s=document.getElementById(id);s.innerHTML='';eCats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;s.appendChild(o);});});
+  ['incCatFilter'].forEach(id=>{const s=document.getElementById(id);s.innerHTML='<option value="">Barcha</option>';iCats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;s.appendChild(o);});});
+  ['expCatFilter'].forEach(id=>{const s=document.getElementById(id);s.innerHTML='<option value="">Barcha</option>';eCats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;s.appendChild(o);});});
+}
+
+// ════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════
+function renderDashboard(){
+  const totalIn=DB.incomes.reduce((s,x)=>s+Number(x.amount),0);
+  const totalEx=DB.expenses.reduce((s,x)=>s+Number(x.amount),0);
+  const activeLents=DB.lents.filter(x=>x.status!=="To'langan");
+  const activeBors=DB.borroweds.filter(x=>x.status!=="To'langan");
+  const totalLent=activeLents.reduce((s,x)=>s+(Number(x.amount)-Number(x.paid||0)),0);
+  const totalBor=activeBors.reduce((s,x)=>s+(Number(x.amount)-Number(x.paid||0)),0);
+  document.getElementById('totalIncome').textContent=fmt(totalIn);
+  document.getElementById('totalExpense').textContent=fmt(totalEx);
+  document.getElementById('totalLent').textContent=fmt(totalLent);
+  document.getElementById('totalBorrowed').textContent=fmt(totalBor);
+  document.getElementById('incomeCount').textContent=DB.incomes.length+' ta';
+  document.getElementById('expenseCount').textContent=DB.expenses.length+' ta';
+  document.getElementById('lentCount').textContent=activeLents.length+' kishi';
+  document.getElementById('borrowedCount').textContent=activeBors.length+' kishi';
+  document.getElementById('netBalance').textContent=fmt(totalIn-totalEx);
+  document.getElementById('netSub').textContent=`Daromad: ${fmt(totalIn)} | Xarajat: ${fmt(totalEx)}`;
+  document.getElementById('dashLentTotal').textContent=fmt(totalLent);
+  document.getElementById('dashBorrowedTotal').textContent=fmt(totalBor);
+  // recent
+  const all=[
+    ...DB.incomes.map(x=>({...x,type:'income'})),
+    ...DB.expenses.map(x=>({...x,type:'expense'})),
+    ...DB.lents.map(x=>({...x,type:'lent'})),
+    ...DB.borroweds.map(x=>({...x,type:'borrowed'}))
+  ].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,12);
+  const tbody=document.getElementById('recentTbody');
+  if(!all.length){tbody.innerHTML=`<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:30px">Hali yozuv yo'q</td></tr>`;return;}
+  const tm={income:{l:'Daromad',c:'badge-green',col:'var(--green)'},expense:{l:'Xarajat',c:'badge-red',col:'var(--red)'},lent:{l:'Berildi',c:'badge-amber',col:'var(--amber)'},borrowed:{l:'Olindi',c:'badge-blue',col:'var(--accent)'}};
+  tbody.innerHTML=all.map(x=>`<tr>
+    <td>${x.date}</td>
+    <td><span class="badge ${tm[x.type].c}">${tm[x.type].l}</span></td>
+    <td style="font-weight:700;color:${tm[x.type].col}">${fmt(x.amount)}</td>
+    <td style="color:var(--muted)">${x.note||x.category||x.reason||'—'}${x.name?' — '+x.name:''}</td>
+  </tr>`).join('');
+  renderDashCharts();
+}
+function renderDashCharts(){
+  const labels=[],incData=[],expData=[];
+  for(let i=29;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=d.toISOString().slice(0,10);labels.push(ds.slice(5));incData.push(DB.incomes.filter(x=>x.date===ds).reduce((s,x)=>s+Number(x.amount),0));expData.push(DB.expenses.filter(x=>x.date===ds).reduce((s,x)=>s+Number(x.amount),0));}
+  if(dashChartInst) dashChartInst.destroy();
+  dashChartInst=new Chart(document.getElementById('dashChart'),{type:'line',data:{labels,datasets:[{label:'Daromad',data:incData,borderColor:'#10b981',backgroundColor:'#10b98115',tension:.3,fill:true},{label:'Xarajat',data:expData,borderColor:'#ef4444',backgroundColor:'#ef444415',tension:.3,fill:true}]},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}},scales:{x:{ticks:{color:'#64748b',font:{size:9},maxTicksLimit:8},grid:{color:'#1e2d4540'}},y:{ticks:{color:'#64748b'},grid:{color:'#1e2d4540'}}}}});
+  const ct={};DB.expenses.forEach(x=>{ct[x.category]=(ct[x.category]||0)+Number(x.amount);});
+  const cols=['#3b82f6','#ef4444','#10b981','#f59e0b','#6366f1','#ec4899','#14b8a6','#f97316'];
+  if(catChartInst) catChartInst.destroy();
+  if(Object.keys(ct).length) catChartInst=new Chart(document.getElementById('catChart'),{type:'doughnut',data:{labels:Object.keys(ct),datasets:[{data:Object.values(ct),backgroundColor:cols,borderWidth:2,borderColor:'#141d30'}]},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}}}});
+}
+
+// ════════════════════════════════════════════
+//  INCOME CRUD
+// ════════════════════════════════════════════
+function resetIncForm(){document.getElementById('incomeEditId').value='';document.getElementById('incAmount').value='';document.getElementById('incNote').value='';document.getElementById('incDate').value=today();document.getElementById('incomeModalTitle').textContent='💰 Daromad qo\'shish';}
+function saveIncome(){
+  const id=document.getElementById('incomeEditId').value;
+  const amount=document.getElementById('incAmount').value,date=document.getElementById('incDate').value;
+  if(!amount||!date){toast('Miqdor va sanani kiriting','error');return;}
+  const obj={id:id||uid(),amount:Number(amount),date,category:document.getElementById('incCat').value,note:document.getElementById('incNote').value,created:new Date().toISOString()};
+  if(id){const i=DB.incomes.findIndex(x=>x.id===id);if(i>=0)DB.incomes[i]=obj;}else DB.incomes.push(obj);
+  saveDB();closeModal('incomeModal');renderIncome();renderDashboard();toast('Daromad saqlandi');
+}
+function editIncome(id){const x=DB.incomes.find(x=>x.id===id);if(!x)return;document.getElementById('incomeEditId').value=x.id;document.getElementById('incAmount').value=x.amount;document.getElementById('incDate').value=x.date;document.getElementById('incCat').value=x.category;document.getElementById('incNote').value=x.note||'';document.getElementById('incomeModalTitle').textContent='✏️ Daromadni tahrirlash';openModal('incomeModal');}
+function deleteIncome(id){if(!confirm('O\'chirishni tasdiqlaysizmi?'))return;DB.incomes=DB.incomes.filter(x=>x.id!==id);saveDB();renderIncome();renderDashboard();toast('O\'chirildi');}
+function renderIncome(){
+  const from=document.getElementById('incFromDate').value,to=document.getElementById('incToDate').value;
+  const cat=document.getElementById('incCatFilter').value,q=(document.getElementById('incSearch').value||'').toLowerCase();
+  let list=[...DB.incomes].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(from)list=list.filter(x=>x.date>=from);if(to)list=list.filter(x=>x.date<=to);
+  if(cat)list=list.filter(x=>x.category===cat);
+  if(q)list=list.filter(x=>(x.note||'').toLowerCase().includes(q)||(x.category||'').toLowerCase().includes(q));
+  const tbody=document.getElementById('incomeTbody');
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:40px">Topilmadi</td></tr>`;return;}
+  tbody.innerHTML=list.map(x=>`<tr><td>${x.date}</td><td style="font-weight:700;color:var(--green)">${fmt(x.amount)}</td><td><span class="badge badge-green">${x.category||'—'}</span></td><td style="color:var(--muted)">${x.note||'—'}</td><td><button class="btn btn-ghost btn-sm" onclick="editIncome('${x.id}')">✏️</button> <button class="btn btn-danger btn-sm" onclick="deleteIncome('${x.id}')">🗑️</button></td></tr>`).join('');
+}
+
+// ════════════════════════════════════════════
+//  EXPENSE CRUD
+// ════════════════════════════════════════════
+function resetExpForm(){document.getElementById('expenseEditId').value='';document.getElementById('expAmount').value='';document.getElementById('expNote').value='';document.getElementById('expDate').value=today();document.getElementById('expenseModalTitle').textContent='💸 Xarajat qo\'shish';}
+function saveExpense(){
+  const id=document.getElementById('expenseEditId').value;
+  const amount=document.getElementById('expAmount').value,date=document.getElementById('expDate').value;
+  if(!amount||!date){toast('Miqdor va sanani kiriting','error');return;}
+  const obj={id:id||uid(),amount:Number(amount),date,category:document.getElementById('expCat').value,note:document.getElementById('expNote').value,created:new Date().toISOString()};
+  if(id){const i=DB.expenses.findIndex(x=>x.id===id);if(i>=0)DB.expenses[i]=obj;}else DB.expenses.push(obj);
+  saveDB();closeModal('expenseModal');renderExpense();renderDashboard();toast('Xarajat saqlandi');
+}
+function editExpense(id){const x=DB.expenses.find(x=>x.id===id);if(!x)return;document.getElementById('expenseEditId').value=x.id;document.getElementById('expAmount').value=x.amount;document.getElementById('expDate').value=x.date;document.getElementById('expCat').value=x.category;document.getElementById('expNote').value=x.note||'';document.getElementById('expenseModalTitle').textContent='✏️ Xarajatni tahrirlash';openModal('expenseModal');}
+function deleteExpense(id){if(!confirm('O\'chirishni tasdiqlaysizmi?'))return;DB.expenses=DB.expenses.filter(x=>x.id!==id);saveDB();renderExpense();renderDashboard();toast('O\'chirildi');}
+function renderExpense(){
+  const from=document.getElementById('expFromDate').value,to=document.getElementById('expToDate').value;
+  const cat=document.getElementById('expCatFilter').value,q=(document.getElementById('expSearch').value||'').toLowerCase();
+  let list=[...DB.expenses].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(from)list=list.filter(x=>x.date>=from);if(to)list=list.filter(x=>x.date<=to);
+  if(cat)list=list.filter(x=>x.category===cat);
+  if(q)list=list.filter(x=>(x.note||'').toLowerCase().includes(q)||(x.category||'').toLowerCase().includes(q));
+  const tbody=document.getElementById('expenseTbody');
+  if(!list.length){tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:40px">Topilmadi</td></tr>`;return;}
+  tbody.innerHTML=list.map(x=>`<tr><td>${x.date}</td><td style="font-weight:700;color:var(--red)">${fmt(x.amount)}</td><td><span class="badge badge-red">${x.category||'—'}</span></td><td style="color:var(--muted)">${x.note||'—'}</td><td><button class="btn btn-ghost btn-sm" onclick="editExpense('${x.id}')">✏️</button> <button class="btn btn-danger btn-sm" onclick="deleteExpense('${x.id}')">🗑️</button></td></tr>`).join('');
+}
+
+// ════════════════════════════════════════════
+//  LENT CRUD
+// ════════════════════════════════════════════
+function resetLentForm(){['lentEditId','lentName','lentPhone','lentJob','lentContact','lentDueDate','lentReason','lentProofData','lentLocation'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('lentAmount').value='';document.getElementById('lentPaid').value='0';document.getElementById('lentInterest').value='0';document.getElementById('lentDate').value=today();document.getElementById('lentImgPreview').innerHTML=`<span style="font-size:36px;display:block;margin-bottom:6px">📎</span><div style="color:var(--muted);font-size:13px">Rasm yuklash uchun bosing</div>`;document.getElementById('lentModalTitle').textContent="📤 Qarz berish";}
+function saveLent(){
+  const id=document.getElementById('lentEditId').value;
+  const name=document.getElementById('lentName').value.trim(),amount=document.getElementById('lentAmount').value,date=document.getElementById('lentDate').value;
+  if(!name||!amount||!date){toast('Ism, miqdor va sanani kiriting','error');return;}
+  const obj={id:id||uid(),name,phone:document.getElementById('lentPhone').value,job:document.getElementById('lentJob').value,contact:document.getElementById('lentContact').value,location:document.getElementById('lentLocation').value,amount:Number(amount),date,dueDate:document.getElementById('lentDueDate').value,status:document.getElementById('lentStatus').value,paid:Number(document.getElementById('lentPaid').value||0),interest:Number(document.getElementById('lentInterest').value||0),reason:document.getElementById('lentReason').value,proof:document.getElementById('lentProofData').value,created:new Date().toISOString()};
+  if(id){const i=DB.lents.findIndex(x=>x.id===id);if(i>=0)DB.lents[i]=obj;}else DB.lents.push(obj);
+  saveDB();closeModal('lentModal');renderLent();renderDashboard();toast('Qarz yozuvi saqlandi');
+}
+function editLent(id){
+  const x=DB.lents.find(x=>x.id===id);if(!x)return;
+  ['lentEditId','lentName','lentPhone','lentJob','lentContact','lentLocation','lentReason'].forEach(k=>{const f=k.replace('lent','').toLowerCase();document.getElementById(k).value=x[f===''?'':f]||x[k.replace('lent','').charAt(0).toLowerCase()+k.replace('lent','').slice(1)]||'';});
+  document.getElementById('lentEditId').value=x.id;
+  document.getElementById('lentName').value=x.name;document.getElementById('lentPhone').value=x.phone||'';document.getElementById('lentJob').value=x.job||'';document.getElementById('lentContact').value=x.contact||'';document.getElementById('lentLocation').value=x.location||'';
+  document.getElementById('lentAmount').value=x.amount;document.getElementById('lentDate').value=x.date;document.getElementById('lentDueDate').value=x.dueDate||'';document.getElementById('lentStatus').value=x.status||"To'lanmagan";document.getElementById('lentPaid').value=x.paid||0;document.getElementById('lentInterest').value=x.interest||0;document.getElementById('lentReason').value=x.reason||'';document.getElementById('lentProofData').value=x.proof||'';
+  if(x.proof)document.getElementById('lentImgPreview').innerHTML=`<img src="${x.proof}" style="max-width:100%;max-height:180px;border-radius:8px">`;
+  document.getElementById('lentModalTitle').textContent='✏️ Qarzni tahrirlash';openModal('lentModal');
+}
+function deleteLent(id){if(!confirm('O\'chirishni tasdiqlaysizmi?'))return;DB.lents=DB.lents.filter(x=>x.id!==id);saveDB();renderLent();renderDashboard();toast('O\'chirildi');}
+function markLentPaid(id){const x=DB.lents.find(x=>x.id===id);if(!x)return;x.status="To'langan";x.paid=x.amount;saveDB();renderLent();renderDashboard();toast('To\'langan deb belgilandi');}
+function renderLent(){
+  const from=document.getElementById('lentFromDate').value,to=document.getElementById('lentToDate').value;
+  const status=document.getElementById('lentStatusFilter').value,q=(document.getElementById('lentSearch').value||'').toLowerCase();
+  let list=[...DB.lents].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(from)list=list.filter(x=>x.date>=from);if(to)list=list.filter(x=>x.date<=to);
+  if(status)list=list.filter(x=>x.status===status);
+  if(q)list=list.filter(x=>(x.name||'').toLowerCase().includes(q)||(x.phone||'').includes(q));
+  const wrap=document.getElementById('lentCardsWrap');
+  if(!list.length){wrap.innerHTML=`<div class="empty-state"><div class="big">📤</div><div>Bergan qarzlar topilmadi</div></div>`;return;}
+  wrap.innerHTML=list.map(x=>{
+    const rem=Number(x.amount)-Number(x.paid||0),pct=x.amount>0?Math.round((Number(x.paid||0)/Number(x.amount))*100):0;
+    return `<div class="debt-person-card">
+      <div class="debt-person-header">
+        <div class="debt-av">${(x.name||'?')[0].toUpperCase()}</div>
+        <div style="flex:1"><div class="debt-name">${x.name}</div><div class="debt-meta">${x.phone||''}${x.job?' · '+x.job:''}</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${statusBadge(x.status)}<button class="btn btn-ghost btn-sm" onclick="editLent('${x.id}')">✏️</button><button class="btn btn-success btn-sm" onclick="markLentPaid('${x.id}')">✅</button><button class="btn btn-danger btn-sm" onclick="deleteLent('${x.id}')">🗑️</button></div>
+      </div>
+      <div class="debt-info-grid">
+        <div class="debt-info-item"><div class="debt-info-label">Berilgan</div><div class="debt-info-val" style="color:var(--amber)">${fmt(x.amount)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">To'langan</div><div class="debt-info-val" style="color:var(--green)">${fmt(x.paid||0)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Qolgan</div><div class="debt-info-val" style="color:var(--red)">${fmt(rem)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Sana</div><div class="debt-info-val" style="font-size:13px">${x.date}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Muddat</div><div class="debt-info-val" style="font-size:12px">${x.dueDate||'—'}<br>${daysLeft(x.dueDate)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Foiz</div><div class="debt-info-val">${x.interest||0}%</div></div>
+      </div>
+      ${x.location?`<div style="margin-bottom:10px">${locationLink(x.location)}</div>`:''}
+      ${x.contact?`<div style="font-size:12px;color:var(--muted);margin-bottom:8px">📱 ${x.contact}</div>`:''}
+      ${x.reason?`<div style="font-size:12px;color:var(--muted);margin-bottom:10px">📝 ${x.reason}</div>`:''}
+      <div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px"><span>To'lov jarayoni</span><span>${pct}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${pct>=100?'var(--green)':pct>50?'var(--amber)':'var(--red)'}"></div></div></div>
+      ${x.proof?`<img src="${x.proof}" class="proof-img" onclick="openLightbox('${x.proof}')" title="Isbot rasmi">`:''}
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+//  BORROWED CRUD
+// ════════════════════════════════════════════
+function resetBorForm(){['borrowedEditId','borName','borPhone','borJob','borContact','borDueDate','borReason','borProofData','borLocation'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('borAmount').value='';document.getElementById('borPaid').value='0';document.getElementById('borInterest').value='0';document.getElementById('borDate').value=today();document.getElementById('borImgPreview').innerHTML=`<span style="font-size:36px;display:block;margin-bottom:6px">📎</span><div style="color:var(--muted);font-size:13px">Rasm yuklash uchun bosing</div>`;document.getElementById('borrowedModalTitle').textContent="📥 Qarz olish";}
+function saveBorrowed(){
+  const id=document.getElementById('borrowedEditId').value;
+  const name=document.getElementById('borName').value.trim(),amount=document.getElementById('borAmount').value,date=document.getElementById('borDate').value;
+  if(!name||!amount||!date){toast('Ism, miqdor va sanani kiriting','error');return;}
+  const obj={id:id||uid(),name,phone:document.getElementById('borPhone').value,job:document.getElementById('borJob').value,contact:document.getElementById('borContact').value,location:document.getElementById('borLocation').value,amount:Number(amount),date,dueDate:document.getElementById('borDueDate').value,status:document.getElementById('borStatus').value,paid:Number(document.getElementById('borPaid').value||0),interest:Number(document.getElementById('borInterest').value||0),reason:document.getElementById('borReason').value,proof:document.getElementById('borProofData').value,created:new Date().toISOString()};
+  if(id){const i=DB.borroweds.findIndex(x=>x.id===id);if(i>=0)DB.borroweds[i]=obj;}else DB.borroweds.push(obj);
+  saveDB();closeModal('borrowedModal');renderBorrowed();renderDashboard();toast('Qarz yozuvi saqlandi');
+}
+function editBorrowed(id){
+  const x=DB.borroweds.find(x=>x.id===id);if(!x)return;
+  document.getElementById('borrowedEditId').value=x.id;document.getElementById('borName').value=x.name;document.getElementById('borPhone').value=x.phone||'';document.getElementById('borJob').value=x.job||'';document.getElementById('borContact').value=x.contact||'';document.getElementById('borLocation').value=x.location||'';document.getElementById('borAmount').value=x.amount;document.getElementById('borDate').value=x.date;document.getElementById('borDueDate').value=x.dueDate||'';document.getElementById('borStatus').value=x.status||"To'lanmagan";document.getElementById('borPaid').value=x.paid||0;document.getElementById('borInterest').value=x.interest||0;document.getElementById('borReason').value=x.reason||'';document.getElementById('borProofData').value=x.proof||'';
+  if(x.proof)document.getElementById('borImgPreview').innerHTML=`<img src="${x.proof}" style="max-width:100%;max-height:180px;border-radius:8px">`;
+  document.getElementById('borrowedModalTitle').textContent='✏️ Qarzni tahrirlash';openModal('borrowedModal');
+}
+function deleteBorrowed(id){if(!confirm('O\'chirishni tasdiqlaysizmi?'))return;DB.borroweds=DB.borroweds.filter(x=>x.id!==id);saveDB();renderBorrowed();renderDashboard();toast('O\'chirildi');}
+function markBorPaid(id){const x=DB.borroweds.find(x=>x.id===id);if(!x)return;x.status="To'langan";x.paid=x.amount;saveDB();renderBorrowed();renderDashboard();toast('To\'langan deb belgilandi');}
+function renderBorrowed(){
+  const from=document.getElementById('borFromDate').value,to=document.getElementById('borToDate').value;
+  const status=document.getElementById('borStatusFilter').value,q=(document.getElementById('borSearch').value||'').toLowerCase();
+  let list=[...DB.borroweds].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(from)list=list.filter(x=>x.date>=from);if(to)list=list.filter(x=>x.date<=to);
+  if(status)list=list.filter(x=>x.status===status);
+  if(q)list=list.filter(x=>(x.name||'').toLowerCase().includes(q)||(x.phone||'').includes(q));
+  const wrap=document.getElementById('borrowedCardsWrap');
+  if(!list.length){wrap.innerHTML=`<div class="empty-state"><div class="big">📥</div><div>Olgan qarzlar topilmadi</div></div>`;return;}
+  wrap.innerHTML=list.map(x=>{
+    const rem=Number(x.amount)-Number(x.paid||0),pct=x.amount>0?Math.round((Number(x.paid||0)/Number(x.amount))*100):0;
+    return `<div class="debt-person-card" style="border-left:3px solid var(--accent)">
+      <div class="debt-person-header">
+        <div class="debt-av" style="background:linear-gradient(135deg,var(--accent),#1d4ed8)">${(x.name||'?')[0].toUpperCase()}</div>
+        <div style="flex:1"><div class="debt-name">${x.name}</div><div class="debt-meta">${x.phone||''}${x.job?' · '+x.job:''}</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${statusBadge(x.status)}<button class="btn btn-ghost btn-sm" onclick="editBorrowed('${x.id}')">✏️</button><button class="btn btn-success btn-sm" onclick="markBorPaid('${x.id}')">✅</button><button class="btn btn-danger btn-sm" onclick="deleteBorrowed('${x.id}')">🗑️</button></div>
+      </div>
+      <div class="debt-info-grid">
+        <div class="debt-info-item"><div class="debt-info-label">Olingan</div><div class="debt-info-val" style="color:var(--accent)">${fmt(x.amount)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">To'langan</div><div class="debt-info-val" style="color:var(--green)">${fmt(x.paid||0)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Qolgan</div><div class="debt-info-val" style="color:var(--red)">${fmt(rem)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Sana</div><div class="debt-info-val" style="font-size:13px">${x.date}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Muddat</div><div class="debt-info-val" style="font-size:12px">${x.dueDate||'—'}<br>${daysLeft(x.dueDate)}</div></div>
+        <div class="debt-info-item"><div class="debt-info-label">Foiz</div><div class="debt-info-val">${x.interest||0}%</div></div>
+      </div>
+      ${x.location?`<div style="margin-bottom:10px">${locationLink(x.location)}</div>`:''}
+      ${x.contact?`<div style="font-size:12px;color:var(--muted);margin-bottom:8px">📱 ${x.contact}</div>`:''}
+      ${x.reason?`<div style="font-size:12px;color:var(--muted);margin-bottom:10px">📝 Sabab: ${x.reason}</div>`:''}
+      <div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px"><span>To'lov jarayoni</span><span>${pct}%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:var(--accent)"></div></div></div>
+      ${x.proof?`<img src="${x.proof}" class="proof-img" onclick="openLightbox('${x.proof}')" title="Isbot rasmi">`:''}
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+//  ANALYTICS
+// ════════════════════════════════════════════
+function setPeriod(p,el){currentPeriod=p;document.querySelectorAll('.period-tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderAnalytics();}
+function renderAnalytics(){
+  const now=new Date();
+  let labels=[],incArr=[],expArr=[],title='';
+  if(currentPeriod==='daily'){
+    title='Bugungi soatlar';
+    for(let h=0;h<24;h++){labels.push(h+':00');const t=now.toISOString().slice(0,10);incArr.push(DB.incomes.filter(x=>x.date===t&&new Date(x.created).getHours()===h).reduce((s,x)=>s+Number(x.amount),0));expArr.push(DB.expenses.filter(x=>x.date===t&&new Date(x.created).getHours()===h).reduce((s,x)=>s+Number(x.amount),0));}
+  } else if(currentPeriod==='weekly'){
+    title='Oxirgi 7 kun';
+    for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=d.toISOString().slice(0,10);labels.push(DAYS_UZ[d.getDay()].slice(0,3)+' '+d.getDate());incArr.push(DB.incomes.filter(x=>x.date===ds).reduce((s,x)=>s+Number(x.amount),0));expArr.push(DB.expenses.filter(x=>x.date===ds).reduce((s,x)=>s+Number(x.amount),0));}
+  } else if(currentPeriod==='monthly'){
+    title='Oxirgi 12 oy';
+    for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const m=d.toISOString().slice(0,7);labels.push(MONTHS_UZ[d.getMonth()].slice(0,3)+' '+d.getFullYear().toString().slice(2));incArr.push(DB.incomes.filter(x=>x.date.startsWith(m)).reduce((s,x)=>s+Number(x.amount),0));expArr.push(DB.expenses.filter(x=>x.date.startsWith(m)).reduce((s,x)=>s+Number(x.amount),0));}
+  } else {
+    title='Oxirgi 5 yil';
+    for(let i=4;i>=0;i--){const y=now.getFullYear()-i;labels.push(String(y));incArr.push(DB.incomes.filter(x=>x.date.startsWith(y)).reduce((s,x)=>s+Number(x.amount),0));expArr.push(DB.expenses.filter(x=>x.date.startsWith(y)).reduce((s,x)=>s+Number(x.amount),0));}
+  }
+  const totalIn=incArr.reduce((s,x)=>s+x,0),totalEx=expArr.reduce((s,x)=>s+x,0),net=totalIn-totalEx;
+  const savRate=totalIn>0?Math.round((net/totalIn)*100):0;
+  const lentA=DB.lents.filter(x=>x.status!=="To'langan").reduce((s,x)=>s+(Number(x.amount)-Number(x.paid||0)),0);
+  const borA=DB.borroweds.filter(x=>x.status!=="To'langan").reduce((s,x)=>s+(Number(x.amount)-Number(x.paid||0)),0);
+  document.getElementById('analyticsGrid').innerHTML=`
+    <div class="a-card"><div class="a-num" style="color:var(--green)">${fmt(totalIn)}</div><div class="a-label">Daromad</div><div class="a-trend trend-up">↑ ${DB.incomes.length} ta yozuv</div></div>
+    <div class="a-card"><div class="a-num" style="color:var(--red)">${fmt(totalEx)}</div><div class="a-label">Xarajat</div><div class="a-trend trend-dn">↓ ${DB.expenses.length} ta yozuv</div></div>
+    <div class="a-card"><div class="a-num" style="color:${net>=0?'var(--green)':'var(--red)'}">${fmt(net)}</div><div class="a-label">Sof foyda</div><div class="a-trend ${net>=0?'trend-up':'trend-dn'}">${savRate}% tejamkorlik</div></div>
+    <div class="a-card"><div class="a-num" style="color:var(--amber)">${fmt(lentA)}</div><div class="a-label">Berilgan (aktiv)</div><div class="a-trend">${DB.lents.filter(x=>x.status!=="To'langan").length} kishi</div></div>
+    <div class="a-card"><div class="a-num" style="color:var(--accent)">${fmt(borA)}</div><div class="a-label">Olingan (aktiv)</div><div class="a-trend">${DB.borroweds.filter(x=>x.status!=="To'langan").length} kishi</div></div>
+    <div class="a-card"><div class="a-num" style="color:var(--gold)">${fmt(lentA-borA)}</div><div class="a-label">Qarz balansi</div><div class="a-trend" style="color:var(--muted)">Berganlar − Olganlar</div></div>
+  `;
+  document.getElementById('anaChartTitle').textContent=title;
+  if(anaLineInst)anaLineInst.destroy();
+  anaLineInst=new Chart(document.getElementById('anaLineChart'),{type:'bar',data:{labels,datasets:[{label:'Daromad',data:incArr,backgroundColor:'#10b98140',borderColor:'#10b981',borderWidth:2,borderRadius:4},{label:'Xarajat',data:expArr,backgroundColor:'#ef444440',borderColor:'#ef4444',borderWidth:2,borderRadius:4}]},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8'}}},scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#1e2d4540'}},y:{ticks:{color:'#64748b'},grid:{color:'#1e2d4540'}}}}});
+  if(anaDebtInst)anaDebtInst.destroy();
+  anaDebtInst=new Chart(document.getElementById('anaDebtChart'),{type:'doughnut',data:{labels:["Berganlar (qolgan)","Olganlar (qolgan)","Berganlar (to'langan)","Olganlar (to'langan)"],datasets:[{data:[lentA,borA,DB.lents.reduce((s,x)=>s+Number(x.paid||0),0),DB.borroweds.reduce((s,x)=>s+Number(x.paid||0),0)],backgroundColor:['#f59e0b80','#3b82f680','#10b98180','#10b98140'],borderColor:['#f59e0b','#3b82f6','#10b981','#10b981'],borderWidth:2}]},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}}}});
+  const ct={};DB.expenses.forEach(x=>{ct[x.category]=(ct[x.category]||0)+Number(x.amount);});
+  if(anaCatInst)anaCatInst.destroy();
+  if(Object.keys(ct).length)anaCatInst=new Chart(document.getElementById('anaCatBar'),{type:'bar',data:{labels:Object.keys(ct),datasets:[{label:'Xarajat',data:Object.values(ct),backgroundColor:'#6366f160',borderColor:'#6366f1',borderWidth:2,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b'},grid:{color:'#1e2d4540'}},y:{ticks:{color:'#64748b'},grid:{color:'#1e2d4540'}}}}});
+}
+
+// ════════════════════════════════════════════
+//  SETTINGS UI
+// ════════════════════════════════════════════
+function loadSettingsUI(){
+  const s=DB.settings;
+  document.getElementById('gistTokenInput').value=s.gistToken||'';
+  document.getElementById('gistIdInput').value=s.gistId||'';
+  document.getElementById('tgToken').value=s.tgToken||'';
+  document.getElementById('tgChatId').value=s.tgChatId||'';
+  document.getElementById('setCurrency').value=s.currency||'UZS';
+  document.getElementById('incCatsInput').value=(s.incCats||[]).join('\n');
+  document.getElementById('expCatsInput').value=(s.expCats||[]).join('\n');
+  const u=DB.users.find(x=>x.username===DB.currentUser);
+  if(u){document.getElementById('setUsername').value=u.username;document.getElementById('setName').value=u.name||'';}
+}
+function saveProfile(){
+  const uname=document.getElementById('setUsername').value.trim(),pass=document.getElementById('setPassword').value,name=document.getElementById('setName').value.trim(),currency=document.getElementById('setCurrency').value;
+  const u=DB.users.find(x=>x.username===DB.currentUser);if(!u)return;
+  if(uname)u.username=uname;if(pass)u.password=pass;if(name)u.name=name;
+  DB.settings.currency=currency||'UZS';DB.currentUser=u.username;
+  saveDB();applyUserUI(u);document.getElementById('topCurrencySel').value=DB.settings.currency;
+  // Parol o'zgarganda darhol Gist'ga push qilish (boshqa qurilmalar ham yangilansin)
+  if(pass && DB.settings.gistToken && DB.settings.gistId){
+    pushToGist(true);
+    toast('Profil va parol bulutga saqlandi ✅');
+  } else {
+    toast('Profil saqlandi');
+  }
+  renderAll();
+}
+function saveTgSettings(){DB.settings.tgToken=document.getElementById('tgToken').value.trim();DB.settings.tgChatId=document.getElementById('tgChatId').value.trim();saveDB();toast('Telegram saqlandi');}
+function saveCategories(){
+  DB.settings.incCats=document.getElementById('incCatsInput').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  DB.settings.expCats=document.getElementById('expCatsInput').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  saveDB();populateCategorySelects();toast('Kategoriyalar saqlandi');
+}
+
+// ════════════════════════════════════════════
+//  TELEGRAM
+// ════════════════════════════════════════════
+async function sendTelegramMsg(text){
+  const token=DB.settings.tgToken,chatId=DB.settings.tgChatId;
+  if(!token||!chatId){toast('Telegram sozlamalarini kiriting','error');return false;}
+  try{const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text,parse_mode:'HTML'})});const d=await r.json();return d.ok;}catch(e){return false;}
+}
+async function testTgReport(){const ok=await sendTelegramMsg('✅ <b>MyFinance Pro v3</b> — Telegram ulandi!');toast(ok?'Test yuborildi':'Xatolik',ok?'success':'error');}
+async function sendTgDailyReport(){
+  const t=today();
+  const tIn=DB.incomes.filter(x=>x.date===t).reduce((s,x)=>s+Number(x.amount),0);
+  const tEx=DB.expenses.filter(x=>x.date===t).reduce((s,x)=>s+Number(x.amount),0);
+  const lA=DB.lents.filter(x=>x.status!=="To'langan").reduce((s,x)=>s+(Number(x.amount)-Number(x.paid||0)),0);
+  const bA=DB.borroweds.filter(x=>x.status!=="To'langan").reduce((s,x)=>s+(Number(x.amount)-Number(x.paid||0)),0);
+  const txt=`💎 <b>MyFinance Pro — Kunlik Hisobot</b>\n📅 ${t}\n\n💰 Bugungi daromad: <b>${fmt(tIn)}</b>\n💸 Bugungi xarajat: <b>${fmt(tEx)}</b>\n📊 Sof: <b>${fmt(tIn-tEx)}</b>\n\n📤 Bergan qarz (qolgan): <b>${fmt(lA)}</b>\n📥 Olgan qarz (qolgan): <b>${fmt(bA)}</b>\n\n📈 Jami daromad: ${fmt(DB.incomes.reduce((s,x)=>s+Number(x.amount),0))}\n📉 Jami xarajat: ${fmt(DB.expenses.reduce((s,x)=>s+Number(x.amount),0))}`;
+  const ok=await sendTelegramMsg(txt);toast(ok?'Telegram hisobot yuborildi':'Xatolik',ok?'success':'error');
+}
+
+// ════════════════════════════════════════════
+//  EXPORT
+// ════════════════════════════════════════════
+function exportExcel(type){
+  let hd=[],data=[],fn='';
+  const c=cur().sym;
+  if(type==='income'){hd=['Sana','Miqdor ('+c+')','Kategoriya','Izoh'];data=DB.incomes.map(x=>[x.date,x.amount,x.category,x.note]);fn='Daromadlar';}
+  else if(type==='expense'){hd=['Sana','Miqdor ('+c+')','Kategoriya','Izoh'];data=DB.expenses.map(x=>[x.date,x.amount,x.category,x.note]);fn='Xarajatlar';}
+  else if(type==='lent'){hd=['Ism','Telefon','Ish joyi','Miqdor','To\'langan','Qolgan','Sana','Muddat','Holat','Joylashuv','Sabab'];data=DB.lents.map(x=>[x.name,x.phone,x.job,x.amount,x.paid||0,x.amount-(x.paid||0),x.date,x.dueDate||'',x.status,x.location||'',x.reason]);fn='Bergan_qarzlar';}
+  else{hd=['Ism','Telefon','Ish joyi','Miqdor','To\'langan','Qolgan','Sana','Muddat','Holat','Joylashuv','Sabab'];data=DB.borroweds.map(x=>[x.name,x.phone,x.job,x.amount,x.paid||0,x.amount-(x.paid||0),x.date,x.dueDate||'',x.status,x.location||'',x.reason]);fn='Olgan_qarzlar';}
+  const ws=XLSX.utils.aoa_to_sheet([hd,...data]);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,fn);
+  XLSX.writeFile(wb,`MyFinance_${fn}_${today()}.xlsx`);toast('Excel yuklab olindi');
+}
+function exportPDF(type){
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape'});
+  const titles={income:'Daromadlar',expense:'Xarajatlar',lent:"Men Bergan Qarzlar",borrowed:"Men Olgan Qarzlar"};
+  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(titles[type],14,16);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Sana: '+new Date().toLocaleDateString('ru-RU'),14,24);
+  let head=[],body=[];
+  if(type==='income'){head=[['Sana','Miqdor','Kategoriya','Izoh']];body=DB.incomes.map(x=>[x.date,fmt(x.amount),x.category||'',x.note||'']);}
+  else if(type==='expense'){head=[['Sana','Miqdor','Kategoriya','Izoh']];body=DB.expenses.map(x=>[x.date,fmt(x.amount),x.category||'',x.note||'']);}
+  else if(type==='lent'){head=[['Ism','Tel','Miqdor',"To'l.",'Qolgan','Sana','Muddat','Holat','Joylashuv']];body=DB.lents.map(x=>[x.name,x.phone||'',fmt(x.amount),fmt(x.paid||0),fmt(x.amount-(x.paid||0)),x.date,x.dueDate||'',x.status,x.location||'']);}
+  else{head=[['Ism','Tel','Miqdor',"To'l.",'Qolgan','Sana','Muddat','Holat','Joylashuv']];body=DB.borroweds.map(x=>[x.name,x.phone||'',fmt(x.amount),fmt(x.paid||0),fmt(x.amount-(x.paid||0)),x.date,x.dueDate||'',x.status,x.location||'']);}
+  doc.autoTable({head,body,startY:30,styles:{fontSize:8,cellPadding:3},headStyles:{fillColor:[59,130,246],textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[245,247,250]},margin:{left:12,right:12}});
+  doc.save(`MyFinance_${type}_${today()}.pdf`);toast('PDF yuklab olindi');
+}
+
+// ════════════════════════════════════════════
+//  LOCAL BACKUP
+// ════════════════════════════════════════════
+function exportLocalBackup(){const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`myfinance_backup_${today()}.json`;a.click();toast('JSON zaxira yuklab olindi');}
+function importLocalBackup(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=ev=>{try{const d=JSON.parse(ev.target.result);Object.assign(DB,d);saveDB(false);initApp();toast('Ma\'lumotlar yuklandi ✅');}catch(err){toast('JSON xatolik','error');}};reader.readAsText(file);}
+function clearAllData(){if(!confirm('DIQQAT! Barcha ma\'lumotlar o\'chadi. Davom etasizmi?'))return;DB.incomes=[];DB.expenses=[];DB.lents=[];DB.borroweds=[];saveDB();renderAll();toast('Barcha ma\'lumotlar o\'chirildi');}
+</script>
+</body>
+</html>
